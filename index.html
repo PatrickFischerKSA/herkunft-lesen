@@ -193,7 +193,9 @@ function comicInk(g,id,c){
   portrait('oma',x,y+breath,s,dir,tilt,lips,blink(18),lean,gesture)
  }
  function raise(l,r){
-  arm('oma',[l-8,18],[5+5*r,34-9*r],[15+l+5*r,29-18*r],.13-1.52*r,.19-.09*r)
+  // Elbow leads the arc, fingers follow as the palm cups the mouth.
+  const arc=4*r*(1-r)
+  arm('oma',[l-8,18],[5+5*r+2.5*arc,34-9*r-1.4*arc],[15+l+5*r+2.7*arc,29-18*r],.13-1.52*r+.24*arc,.19-.09*r)
  }
  function paper(x,y,a,w=64,h=85){
   at(x,y,1,a,()=>{
@@ -500,16 +502,16 @@ function comicInk(g,id,c){
  case 29:case 33:case 40:group();break
  case 32:{
   cover(backgrounds[16])
-  const a=sin(t*2.18),X=205+40*a,Y=138,y=48+3*bob
+  const a=sin(t*2.18),X=205+40*a,Y=138,y=48+2.4*sin(t*2.18+.54)
   portrait('nurse',112,y,2.1,1,.24-.06*a,0,blink(),3*a,l=>{
-   const top=165+6*a
+   const top=165+6*sin(t*2.18+.22)
    const grip=(u)=>[(top+(X-top)*u-112)/2.1-4,(30+(Y-30)*u-y)/2.1]
    line((top-112)/2.1,(30-y)/2.1,(X-112)/2.1,(Y-y)/2.1,2.4,K)
    line((top-112)/2.1,(30-y)/2.1,(X-112)/2.1,(Y-y)/2.1,1.25,'#c79462')
    arm('nurse',[l+7,16],[16,18],grip(.28),-.32,.02,true)
    arm('nurse',[l-7,17],[7,30],grip(.55),-.24,.02,true)
   })
-  for(let j=0;j<15;j++)line(X,Y-2,X+j*3-22-9*cos(t*2.18),145+sin(j)*2,2.8,j%3?grey:white)
+  for(let j=0;j<15;j++)line(X,Y-2,X+j*3-22-9*cos(t*2.18-.19-.012*j),145+sin(j)*2,2.8,j%3?grey:white)
   pen('M25 108H71L64 148H32Z',red)
   break}
  case 36:case 37:case 46:tv();break
@@ -565,7 +567,24 @@ function comicInk(g,id,c){
  }
 }
 
-// Digital ink cels, 24 drawings a second. Keys are exposure numbers, not milliseconds.
+// The score uses 24 time units per second. Draw at the exact presentation
+// time, including all fractional exposures between the animator's keys.
+// Monotone cubic tangents preserve holds, contact points and changes of direction.
+function inkSlope(a,b){return a*b>0?2*a*b/(a+b):0}
+function inkCurve(a,b,da,db,u){
+ return a+u*(da+u*(3*(b-a)-2*da-db+u*(da+db-2*(b-a))))
+}
+function inkSample(values,pos,cycle=false,axis=null){
+ const length=values.length,k=Math.floor(pos)
+ const read=i=>{
+  const v=values[cycle?((i%length)+length)%length:i]
+  return v===undefined?0:axis===null?v:v[axis]
+ }
+ const a=read(k),b=read(k+1)
+ return inkCurve(a,b,inkSlope(a-read(k-1),b-a),inkSlope(b-a,read(k+2)-b),pos-k)
+}
+const lidKeys=[.25,.91,1,.72,.28,.06]
+const lipKeys=[0,.1,.65,1,.83,.47,.27,.31,.5,.35,.15,0,0,.08,.61,.75,.39,.21,.4,.49,.17,.02,0]
 // Every pose is painted from contours. No body parts sampled from the illustrations.
 let printGrain
 function inkFinish(g){
@@ -590,7 +609,7 @@ function inkFinish(g){
 const celScenes=new Set([258,282,273,262,281,267,279,269,276,305,268,274,280,288,264,259,296,290,299,257,303,306,304,298,292,301,277,295])
 function cast(g,n,time,ink,paper){
  if((n<400&&!celScenes.has(n))||!sheets.route4.naturalWidth)return
- const {sin,cos,PI,hypot,atan2,abs,min,max,sqrt}=Math,F=Math.floor(time*24+1e-6),t=F/24,f=F%264,T=2*PI
+ const {sin,cos,PI,hypot,atan2,abs,min,max,sqrt}=Math,F=time*24,t=time,f=F%264,T=2*PI
  const K='#161c26',H='#f3bf89',L='#ffdfac',S='#b66d50',B='#7a433b',white='#fff1cd',grey='#aba397',blue='#344653',red='#a44027',rust='#ce6032'
  g.lineCap='round';g.lineJoin='round'
  function pen(p,fill,stroke=K,w=.68){
@@ -610,17 +629,18 @@ function cast(g,n,time,ink,paper){
  // Separate timing for anticipation, action, settling and reaction.
  function key(values,u=f){
   for(let i=2;i<values.length;i+=2)if(u<=values[i]){
-   let z=max(0,(u-values[i-2])/(values[i]-values[i-2]))
-   return values[i-1]+(values[i+1]-values[i-1])*z*z*(3-2*z)
+   const span=values[i]-values[i-2],z=max(0,(u-values[i-2])/span)
+   const rate=j=>(values[j+1]-values[j-1])/(values[j]-values[j-2])
+   const left=i>2?span*inkSlope(rate(i-2),rate(i)):0
+   const right=i+2<values.length?span*inkSlope(rate(i),rate(i+2)):0
+   return inkCurve(values[i-1],values[i+1],left,right,z)
   }
   return values.at(-1)
  }
  const beat=(a,b,c,d,u=f)=>key([a,0,b,1,c,1,d,0],u)
- const breath=sin(t*1.62)+.18*sin(t*3.24),blink=(offset=0)=>[.25,.91,1,.72,.28,.06][(F+offset+55)%103]||0
- function voice(u=f){
-  const mouths=[0,.1,.65,1,.83,.47,.27,.31,.5,.35,.15,0,0,.08,.61,.75,.39,.21,.4,.49,.17,.02,0]
-  return mouths[u]||0
- }
+ const breath=sin(t*1.62)+.18*sin(t*3.24)
+ const blink=(offset=0)=>inkSample(lidKeys,(F+offset+56)%103-1)
+ function voice(u=f){return inkSample(lipKeys,u)}
  const listen=key([0,0,29,0,35,-.09,52,1,60,.88,92,.93,108,.72,123,.99,148,.94,185,-.1,204,.06,241,0])
  const call=beat(21,47,83,113)+beat(122,145,180,222)
  // Head centred at ear. Profile, brow, jawline, lip shape and lid spacing are frame dependent.
@@ -743,7 +763,12 @@ function cast(g,n,time,ink,paper){
  }
  function portrait(w,x,y,s,dir,pitch,talk,lid,lean,gesture,glance=0){
   at(x,y,s,0,()=>{
-   body(w,lean,()=>face(w,pitch,talk,lid,glance))
+   // Small independent head and eye movements lead a turn. The hand
+   // coordinates stay in the prop's reference frame.
+   const phase=x*.022+s*1.74,awake=1-lid
+   const chin=awake*(.012*sin(1.62*t+phase)+.016*talk)
+   const look=.19*awake*sin(2.18*t+phase+.42)
+   body(w,lean,()=>face(w,pitch+chin,talk,lid,glance+look))
    if(!gesture)cloth(lean-9,21,-15,42,6.8,5.5,colours(w),1.6)
    if(gesture)gesture(lean)
   },dir)
@@ -753,17 +778,15 @@ function cast(g,n,time,ink,paper){
  const feet=[[12,0,-.22],[10,0,-.09],[8,0,0],[6,0,0],[4,0,0],[2,0,0],[0,0,0],[-2,0,0],[-4,0,0],[-6,0,0],[-8,-.6,.1],[-10,-1.2,.25],[-12,-2.3,.46],[-12.7,-3.6,.69],[-12,-5,.85],[-10,-6.6,.87],[-7.4,-7.5,.78],[-4.4,-7.5,.59],[-.6,-6.8,.42],[3.6,-5.7,.2],[7.3,-4.5,.04],[10.1,-3.4,-.12],[12.2,-2.2,-.28],[12.9,-1,-.34]]
  function walk(w,x,y,size,frame,grade=0,moving=1,bag=false){
   const mix=(a,b)=>a+moving*(b-a)
-  const floor=frame|0,part=frame-floor
   function footAt(j){
-   const start=feet[j],end=feet[(j+1)%24]
-   return start.map((v,i)=>v+(end[i]-v)*part)
+   return [0,1,2].map(i=>inkSample(feet,j,true,i))
   }
   const old=w==='oma',p=colours(w),a=frame*T/24,stride=old?.69:1
   at(x,y,size,-Math.atan(grade),()=>{
    dot(0,.35,15,'#11111f60',1.46)
    let bob=mix(.13*breath,cos(2*a-1.13)*1.04),hip=-36.25+2.7*moving+bob,lean=(old?9:4)+grade*44+1.1*moving*sin(a+.56)
    const shoe=(side)=>{
-    const [fx,fy,angle]=footAt((floor+side*12)%24)
+    const [fx,fy,angle]=footAt((frame+side*12)%24)
     const X=mix(side?-4:4,fx*stride),Y=-2+fy*(old?.7:1)*moving
     const d=hypot(X,Y-hip),reach=sqrt(max(0,17.52**2-d*d*.25))
     const kx=X*.5+reach*(Y-hip)/d,ky=hip+(Y-hip)*.5-reach*X/d
@@ -777,7 +800,7 @@ function cast(g,n,time,ink,paper){
    }
    shoe(1);shoe(0)
    if(old){
-    const hem=3.3*moving*sin(a-.7)
+    const hem=moving*(3.1*sin(a-.7)+.55*sin(2*a-1.1))
     pen('M-7 -37L8 -36Q12 -21 '+(13+hem)+' -11Q1 -8 -14 -12L-8 -24Z',p[0])
     for(let j=0;j<5;j++)line(-5+j*2.4,-29,-10+j*4.5+hem,-12,.73,j%2?p[1]:K)
    }
@@ -797,13 +820,13 @@ function cast(g,n,time,ink,paper){
    }
    if(!old)cloth(lean*.5,-44,-5*swing,-29,3,1.83,[p[2],K,K])
    at(0,Y,.57,0,()=>{
-    body(w,lean/.57,()=>face(w,(old?.19:.06)-grade+.049*sin(a-.6),0,blink()))
+    body(w,lean/.57,()=>face(w,(old?.19:.06)-grade+.049*moving*sin(a-.6)+.012*breath,0,blink()))
     if(w==='man'){
      pen('M-6 14Q-24 8 -25 24L-25 46L-8 48L-3 21Z','#785538')
      pen('M-25 25L-6 28L-8 34L-25 35Z','#af8250')
      line(-17,18,-19,44,1.6,K)
     }
-    const E=old?[6,34]:[lean-8+9*swing,34-2*abs(swing)]
+    const E=old?[6,34]:[lean-8+9*swing,34-2*swing*swing]
     if(bag)arm(w,[lean/.57-8,20],[-15,31],[-20,43],2.3,0,true)
     else arm(w,[lean/.57-8,20],E,[grip/.57,old?41:51-5*swing*swing],old?0:1.21,0,true)
    })
@@ -833,12 +856,12 @@ function cast(g,n,time,ink,paper){
  // Gallop contact chart for the four hooves, with a brief suspension.
  function mount(X,Y,size,who,j){
   const phase=T*j/16,light=who==='oma',hide=light?'#cfb999':'#984228',deep=light?'#8e7a69':'#5a2a21'
-  const lift=[0,1,3,4,3,2,1,0,-1,-3,-5,-7,-7,-5,-3,-1][j]
+  const lift=inkSample([0,1,3,4,3,2,1,0,-1,-3,-5,-7,-7,-5,-3,-1],j,true)
   const hoof=[[-3,0],[-9,0],[-15,-2],[-16,-6],[-14,-10],[-9,-13],[-3,-14],[2,-13],[7,-11],[12,-10],[17,-9],[20,-7],[19,-5],[15,-2],[9,0],[3,0]]
   at(X,Y,size,0,()=>{
    const h=-32+lift
    function leg(front,far){
-    let index=(j+(front?12:2)+(far?2:0))%16,[x,y]=hoof[index],base=front?18:-18
+    let index=(j+(front?12:2)+(far?2:0))%16,x=inkSample(hoof,index,true,0),y=inkSample(hoof,index,true,1),base=front?18:-18
     const knee=base+x*.46+(front?1:-1)*(4+max(0,-y)*.48)
     const p=far?[deep,hide,K]:[hide,light?white:'#eb945d',deep]
     cloth(base,h,knee,h*.46+y*.5,5.4,2.8,p)
@@ -858,7 +881,7 @@ function cast(g,n,time,ink,paper){
      dot(11,-8,1.45,K);dot(11.3,-8.4,.37,white);dot(20,1,1,K)
      stroke('M16 -6L13 2L-14 4 M3 -14L10 1',K,1)
     })
-    const sway=sin(phase-.84),rise=2.4*cos(phase-.72)
+    const sway=sin(phase-.84),rise=1.7*cos(phase-.72)+.48*sin(phase*2-.4)
     portrait(who,-4,-31+rise,.47,1,-.03+.085*sway,0,blink(17),7+4*sway,l=>{
      arm(who,[l-8,17],[2,32],[26,39],.22,0,true)
     })
@@ -989,7 +1012,10 @@ function cast(g,n,time,ink,paper){
   for(let i=1;i>=0;i--){
    const x=n===296?((t*112+i*203+116)%488)-93:((t*50+i*227+82)%454)-77
    dot(x,n===296?144-.1*x:145-i*18,39,'#1215279e',3)
-   mount(x,n===296?144-.1*x:145-i*18,n===296?.89:1.52-i*.21,i?'oma':'man',(Math.floor(F*(i?.81:.86))+i*6)%16)
+   const scale=n===296?.89:1.52-i*.21
+   // A hoof moves six local units per exposure while it bears weight.
+   const cadence=(n===296?112:50+124)/(6*scale)
+   mount(x,n===296?144-.1*x:145-i*18,scale,i?'oma':'man',(t*cadence+i*6)%16)
   }break
  case 288:
   bg(10)
@@ -1362,7 +1388,7 @@ function animatePanels(){
    if(slot>=0){
     if(!comicReady()){pending=true;continue}
     if(!still)clock.time=cueClock(c)??(clock.time+dt)
-    const tick=Math.floor(clock.time*24+1e-6)
+    const tick=clock.time*24
     const stamp=tick+'-'+c.width+'-'+c.height
     if(clock.stamp!==stamp){
      g.setTransform(c.width/300,0,0,c.height/150,0,0)
