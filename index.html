@@ -26,7 +26,7 @@ dialog .hear{display:none}
 .autoSound{display:inline-flex;align-items:center;gap:7px;margin:12px 0;cursor:pointer;font-weight:600}.autoSound input{width:19px;height:19px;cursor:pointer;accent-color:#ad311d}
 figure.journey,dialog.large figure.journey{min-height:0;aspect-ratio:2/1;width:100%;transform:none}dialog.large figure.journey{max-width:145vh}
 .rollResult{margin:8px 0;font-weight:bold;animation:revealRoll .25s 1.42s backwards}@keyframes revealRoll{from{opacity:0}to{opacity:1}}.still .rollResult{animation:none}
- .comic figure.inkPanel.live:has(figcaption){min-height:0;display:flex;flex-direction:column}
+ .comic figure.inkPanel.live:has(figcaption){scroll-margin-block:12px;min-height:0;display:flex;flex-direction:column}
  .comic figure.inkPanel.live .scene{position:relative;aspect-ratio:2/1;bottom:auto}
  .comic figure.inkPanel.live figcaption{position:relative;flex:1;min-height:44px;height:auto;padding:6px 9px;line-height:1.2}
  dialog.large figure.inkPanel{width:min(100%,150vh);aspect-ratio:2/1;min-height:0}
@@ -1500,12 +1500,12 @@ async function startSound(list){
    src.buffer=decoded[i];src.connect(soundContext.destination)
    Object.assign(state,{index:i,fig,src,canvas,at:soundContext.currentTime})
    src.onended=()=>{src.disconnect();next(i+1)}
+   src.start(state.at)
+   refreshSound()
    if(list.length===3&&innerWidth<=900){
     const box=fig.getBoundingClientRect()
     if(box.bottom>innerHeight||box.top<0)fig.scrollIntoView({block:'nearest',behavior:still?'instant':'smooth'})
    }
-   src.start(state.at)
-   refreshSound()
   }
   next(0)
  }catch(error){
