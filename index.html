@@ -174,7 +174,7 @@ function drawComicFrame(g,slot,tick){
  inkFinish(g);g.restore()
 }
 function comicInk(g,id,c){
- const {t,F,f,key,beat,breath,blink,voice,listen,pen,mass,stroke,line,dot,at,bg,hand,arm,body,face,walk,portrait,cloth,colours,K,H,L,S,B,white,grey,blue,red,rust}=c
+ const {t,F,f,key,beat,breath,blink,voice,listen,pen,mass,stroke,line,dot,at,bg,hand,arm,body,face,walk,traverse,portrait,cloth,colours,K,H,L,S,B,white,grey,blue,red,rust}=c
  const {sin,cos,PI,abs,min,max}=Math,loop=(length)=>F%length,fract=x=>x-Math.floor(x)
  const slow=.5-.5*cos(.66*t),drift=sin(.97*t),bob=sin(2.4*t),up=beat(10,36,75,113),nod=beat(28,38,41,55)-.65*beat(61,73,76,90)
  function cover(im,push=0){g.save();g.translate(-150*push,-75*push);g.scale(1+push,1+push);frameCover(g,im,300,150);g.restore()}
@@ -198,7 +198,7 @@ function comicInk(g,id,c){
  function paper(x,y,a,w=64,h=85){
   at(x,y,1,a,()=>{
    pen('M0 0h'+w+'v'+h+'H0Z','#ffedc8')
-   for(let j=0;j<6;j++)line(6,9+j*7,w-6-j%3*4,9+j*7,.56,'#876850')
+   for(let j=0;j<6&&9+j*7<h-3;j++)line(6,9+j*7,w-6-j%3*4,9+j*7,.56,'#876850')
   })
  }
  function pencil(x,y,a){
@@ -208,25 +208,68 @@ function comicInk(g,id,c){
   })
  }
  function writer(mode){
-  // Pen point and the last written stroke share the same tip coordinate.
   print(4)
-  const u=loop(152),letters=mode===31?'ZIEHEN':mode===17?'Stanišić':''
-  pen('M54 24L228 14L252 151H68Z','#fcebc8')
-  for(let j=0;j<4;j++)line(66+j*2,49+j*24,219,41+j*24,.62,'#bd9972')
-  const num=letters?letters.length:12,z=key([0,0,11,0,102,1,151,1],u),x=79+125*z,y=70-z*6
-  g.save();g.translate(79,68);g.rotate(-.05)
-  g.beginPath();g.rect(0,-30,125*z,40);g.clip()
-  if(letters){
-   g.fillStyle=K;g.font='italic bold 22px Georgia';g.fillText(letters,1,-1,124)
-  }else for(let j=0;j<num;j++)stroke('M'+j*10+' 0q6 -15 4 -4t6 1',blue,1)
+  const letters=mode===31?'ZIEHEN':mode===17?'Stanišić':'Lebenslauf'
+  const duration=mode===17?65:72
+  // Letter advances, accents and the tip are all measured in page coordinates.
+  const u=key([0,0,6,0,duration,1],F),lift=key([duration,0,duration+14,1],F)
+  g.save();g.translate(35,17);g.rotate(-.055)
+  pen('M0 0H222V159H0Z','#ffefce')
+  for(let j=0;j<4;j++)line(13,65+j*24,206,65+j*24,.64,'#a9805a')
+  g.font='bold '+(mode===3?31:36)+'px Georgia,serif';g.fillStyle=K
+  const start=16,width=min(188,g.measureText(letters).width),dx=width*u
+  const reveal=mode===3?width:dx
+  g.save();g.beginPath();g.rect(start-1,17,reveal+1,55);g.clip()
+  g.fillText(letters,start,62,width);g.restore()
+  if(mode===3)line(start,71,start+dx,71,1.45,blue)
+  const tipY=mode===3?71:56-7*sin(u*letters.length*PI)**2
+  at(start+dx+40*lift,tipY-19*lift,1,-.26+.03*bob,()=>{
+   line(60,33,248,172,47,K);line(60,33,248,172,43,blue)
+   pen('M60 35Q37 29 24 20L18 12Q16 7 21 4L40 -3Q54 -5 68 14L72 22Z',H)
+   pencil(0,0,-.07)
+   pen('M46 9Q32 4 22 5Q17 1 22 -2L40 -5Q51 -4 57 6',H)
+   stroke('M28 12Q40 11 46 6 M33 18L48 13',B,1)
+  })
   g.restore()
-  const lift=beat(99,120,151,152,u)
-  at(x+25*lift,y+sin(z*num*PI*2)*3-15*lift,1,-.23+.05*bob,()=>{
-   at(59,14,4.78,PI+.61,()=>{
-    line(-52,0,-1,0,10,K);line(-52,0,-1,0,9,blue)
-    hand(0,0,0,.09,true)
-   })
-   pencil(0,0,-.17);line(24,-3,46,-2,7,K);line(24,-3,46,-2,5,H)
+ }
+ function door(shop,empty=false){
+  plate(shop?1:7)
+  // Repaint the whole leaf, including any hardware baked into the scenery.
+  // The hinges are on the right. The lever rotates about the spindle at left.
+  const trim=shop?'#3b5361':'#6e402a',plank=shop?'#486c78':'#895337'
+  const left=shop?224:202,right=shop?286:294
+  const top=shop?29:17,base=shop?135:130
+  pen('M'+(left-4)+' '+(top-4)+'L'+(right+4)+' '+(shop?25:-9)+'V'+(shop?138:154)+'L'+(left-4)+' '+(base+4)+'Z','#292027')
+  pen('M'+left+' '+top+'L'+right+' '+(shop?29:-4)+'V'+(shop?135:150)+'L'+left+' '+base+'Z',plank)
+  for(let j=1;j<9;j++){
+   const X=left+j*(right-left)/9
+   line(X,top-(shop?0:j*2.25),X,base+(shop?0:j*2.07),.7,trim)
+  }
+  for(const Y of [40,115])line(right,Y,right,Y+9,2.5,'#bd955c')
+  if(shop){
+   for(let y of [34,93])for(let x of [230,255])pen('M'+x+' '+y+'h22v'+(y===34?41:33)+'h-22Z',trim,grey,.67)
+  }else{
+   g.save();g.transform(1,-.061,0,1,209,40)
+   pen('M0 0H78V24H0Z','#ffebc5',K,1.25)
+   g.font='bold 17px Arial,sans-serif';g.fillStyle=K;g.textAlign='center';g.fillText('ZIEHEN',39,18,70)
+   g.restore()
+  }
+  const X=left+9,Y=shop?85:83
+  const r=beat(4,28,74,96),pull=empty?0:beat(30,38,41,49)+beat(52,60,63,72)
+  const angle=.39*pull,gripX=X+11*cos(angle),gripY=Y+11*sin(angle)
+  pen('M'+(X-3.5)+' '+(Y-6)+'h7v22h-7Z','#c4985e')
+  dot(X,Y+9,1.25,K);line(X,Y+9,X,Y+12,1.1,K)
+  const w=shop?'oma':'boy',x=left-78-3*pull,y=49+breath,size=2.24
+  const wristX=170+(gripX-179)*r,wristY=121+(gripY-119)*r
+  if(!empty)portrait(w,x,y,size,1,.12-.19*r+.08*pull,0,blink(),5*r,l=>{
+   arm(w,[l-7,17],[7+6*r,33-6*r+pull],[(wristX-x)/size,(wristY-y)/size],-.18,.03,true)
+  })
+  at(X,Y,1,angle,()=>{
+   line(0,0,21,0,4.7,K);line(0,0,21,0,3,'#e3bc7d');dot(0,0,2.35,'#503324')
+   if(!empty&&r>.93){
+    for(let j=0;j<4;j++)line(7+j*3,-3,7+j*3,2,2.65,H)
+    line(4,-1,10,-3,2.7,L)
+   }
   })
  }
  function album(index){
@@ -300,12 +343,13 @@ function comicInk(g,id,c){
  function caseLid(){
   plate(3)
   const u=beat(3,52,111,157)
-  portrait('nurse',98,48,1.9,1,.12+.29*u,0,blink(),5*u,l=>arm('nurse',[l-8,17],[8,36],[29,12+18*u],.32,.1))
+  portrait('nurse',37,49,1.84,1,.10+.21*u,0,blink(),4*u,()=>{})
   pen('M61 108H251L241 149H69Z','#793c26')
   pen('M62 107L85 88H231L251 107Z','#c8ad7c')
-  paper(140,92,.18,38,15)
+  paper(140,91,.03,38,13)
   pen('M86 88L68 '+(21+87*u)+'H245L231 88Z','#9c5536')
-  line(69,22+87*u,246,22+87*u,3,K)
+  line(68,21+87*u,245,21+87*u,3,K)
+  at(37,49,1.84,0,()=>arm('nurse',[-7+4*u,17],[16-15*u,11+23*u],[18+2*u,-14+47*u],-.98+1.15*u,.12,true))
   for(let x of [99,205])pen('M'+x+' 104h13v14h-13Z','#dda446')
  }
  function tv(){
@@ -340,27 +384,29 @@ function comicInk(g,id,c){
   }else{paper(113,102,-.2,64,53);line(121,118,156,112,3,B)}
  }
  function snake(){
-  print(9)
+  plate(6)
   if(id===50){g.fillStyle='#0e253777';g.fillRect(0,0,300,150)}
-  const u=sin(2.3*t),x=171+16*u,y=76-5*cos(3*t)
-  const reach=beat(10,15,19,26,loop(48))
-  stroke('M129 99Q149 51 '+x+' '+y,K,9)
-  stroke('M129 99Q149 51 '+x+' '+y,'#80694a',6)
-  at(x,y,1,.22*u,()=>{
-   pen('M-10 -3Q-2 -9 11 -4L13 -9 14 2Q1 7 -9 3Z','#987d59')
-   dot(6,-2,1.62,'#ffc454');dot(6,-2,.54,K,1.4)
-   if(reach>.02)stroke('M12 1l'+(16*reach)+' 1 4 -2m-4 2l4 2','#c94335',.82)
+  const x=185+13*sin(2*t),y=76-6*cos(3*t)
+  for(const [width,colour] of [[23,K],[20,'#ae8053'],[12,'#664737']]){
+   stroke('M24 134C66 142 152 81 174 119S54 129 83 103Q115 79 '+x+' '+y,colour,width)
+  }
+  for(let i=0;i<12;i++)line(94+i*7,99-i*2,99+i*7,103-i*2,2.5,K)
+  at(x,y,1,.15*sin(t*2),()=>{
+   pen('M-11 -7Q-1 -15 17 -6L19 -11 22 2Q3 13 -10 8Z','#987d59')
+   dot(10,-3,2.3,'#ffc454');dot(10,-3,.72,K,2.2)
+   const reach=beat(10,15,19,26,loop(48))
+   if(reach>.02)stroke('M21 1l'+(22*reach)+' 1 5 -2m-5 2l5 2','#c94335',1.45)
   })
  }
  function village(){
   plate(id===9?11:10)
-  const progress=1-Math.exp(-t*.28)
+
   if(id===49)portrait('cap',207,53+breath,2.36,-1,.11*nod,voice(f-29),blink(),3*listen,l=>{
    arm('cap',[l-7,18],[6,28],[17,26-29*up],-1.3,.25)
   })
   if(id===9){
-   walk('oma',35+159*progress,142,1.43,Math.floor(F*.85)%24)
-   walk('man',114+163*progress,140,1.62,Math.floor(F*.7+6)%24)
+   traverse('oma',66,120,146,1.25,3.7)
+   traverse('man',114,174,143,1.38,3.7)
   }else{
    elder(79,68,2.24,1,.15*nod,voice(f-58),l=>arm('oma',[l-6,19],[7,25],[28,31-22*up],-.35,.14))
    if(id!==49)portrait('man',228,55,2.3,-1,.12*nod,voice(f-27),blink(32),1.7*up)
@@ -425,19 +471,11 @@ function comicInk(g,id,c){
  case 9:case 14:case 49:village();break
  case 10:case 50:snake();break
  case 11:case 20:case 22:case 52:case 54:album(id);break
- case 15:case 30:{
-  const w=id===15?'oma':'boy'
-  plate(id===15?1:7)
-  const r=beat(4,34,81,111),pull=beat(35,46,50,63)+beat(64,71,76,89)
-  portrait(w,148+(id===30?20:0)-3*pull,49+breath,2.35,1,.1-.25*r+.14*pull,0,blink(),5*r,l=>{
-   arm(w,[l-7,16],[8+4*r,34-7*r],[18+20*r+2*pull,32-15*r],-.36,.04,true)
-  })
-  const X=id===30?272:247;line(X,84,X,104,3,K);line(X,88,X-14,88+4*pull,3,'#bf995a')
-  break}
+ case 15:case 30:door(id===15);break
  case 16:case 48:{
-  plate(id===16?1:11)
-  let x=43+194*(1-Math.exp(-t*.32))
-  walk(id===16?'oma':'cap',x,144,1.48,Math.floor(F*.79)%24)
+  if(id===16)door(true,true);else plate(11)
+  if(id===16)traverse('oma',27,199,145,1.52,4.3)
+  else traverse('cap',92,168,146,1.22,3.1)
   break}
  case 18:{
   plate(5);effects(11)
@@ -448,9 +486,9 @@ function comicInk(g,id,c){
    }
    const a=sin(2.03*t)
    portrait('cap',-23,-77,1.38,1,.16*a,0,blink(),4*a,l=>{
-    line(7+7*a,-3,46+31*a,75,2.2,K)
-    line(7+7*a,-3,46+31*a,75,1.1,'#ba7953')
-    arm('cap',[l-8,18],[2,29],[17+14*a,20],.03,.04,true)
+    line(21,7,40+19*a,75,2.2,K)
+    line(21,7,40+19*a,75,1.1,'#ba7953')
+    arm('cap',[l-8,18],[2,29],[20+3.6*a,20],.03,.04,true)
    })
   });break}
  case 23:case 47:case 51:case 55:home();break
@@ -462,13 +500,16 @@ function comicInk(g,id,c){
  case 29:case 33:case 40:group();break
  case 32:{
   cover(backgrounds[16])
-  const a=sin(t*2.18),X=162+64*a
-  portrait('nurse',117,48+4*bob,2.1,1,.36-.1*a,0,blink(),7*a,l=>{
-   const x=133+22*a
-   line((x-117)/2.1,-9,(X-117)/2.1,43,2,K);line((x-117)/2.1,-9,(X-117)/2.1,43,1,'#b58551')
-   arm('nurse',[l-7,17],[4,33],[(x*.57+X*.43-117)/2.1,13],-.3,0,true)
+  const a=sin(t*2.18),X=205+40*a,Y=138,y=48+3*bob
+  portrait('nurse',112,y,2.1,1,.24-.06*a,0,blink(),3*a,l=>{
+   const top=165+6*a
+   const grip=(u)=>[(top+(X-top)*u-112)/2.1-4,(30+(Y-30)*u-y)/2.1]
+   line((top-112)/2.1,(30-y)/2.1,(X-112)/2.1,(Y-y)/2.1,2.4,K)
+   line((top-112)/2.1,(30-y)/2.1,(X-112)/2.1,(Y-y)/2.1,1.25,'#c79462')
+   arm('nurse',[l+7,16],[16,18],grip(.28),-.32,.02,true)
+   arm('nurse',[l-7,17],[7,30],grip(.55),-.24,.02,true)
   })
-  for(let j=0;j<15;j++)line(X,134,X+j*3-22-10*cos(t*2.18),141+sin(j)*2,2.8,j%3?grey:white)
+  for(let j=0;j<15;j++)line(X,Y-2,X+j*3-22-9*cos(t*2.18),145+sin(j)*2,2.8,j%3?grey:white)
   pen('M25 108H71L64 148H32Z',red)
   break}
  case 36:case 37:case 46:tv();break
@@ -482,11 +523,7 @@ function comicInk(g,id,c){
  case 41:caseLid();break
  case 56:{
   plate(4)
-  const x=42+202*(1-Math.exp(-t*.32))
-  line(x+3,110,x-45,122,2,K)
-  pen('M'+(x-64)+' 112h28v26h-28Z',red)
-  for(let r of [-60,-40])dot(x+r,139,3,K)
-  walk('man',x,141,1.55,Math.floor(F*.72)%24)
+  traverse('man',51,260,141,1.55,4.6,0,true)
   break}
  case 42:{
   plate(9)
@@ -505,11 +542,11 @@ function comicInk(g,id,c){
    stroke('M'+X+' '+(Y-4)+'l2 -4',K,1);dot(X+3,Y-6,2.4,'#476337',1.3,-.4)
   });break}
  case 45:{
-  plate(8)
+  plate(8,80)
   const u=beat(14,57,111,151)
   elder(192,69,2.61,-1,.19-.24*u,voice(f-65)+voice(f-94),l=>{
-   const X=39-36*u,Y=26-25*u
-   at(X,Y,1,1.22*u,()=>{
+   const X=39-45*u,Y=26-17*u
+   at(X,Y,1,-1.04*u,()=>{
     stroke('M-10 1Q0 -5 9 1',K,3.9)
     for(let i of [-9,9])dot(i,1,3.4,K,2.68)
    })
@@ -714,34 +751,49 @@ function cast(g,n,time,ink,paper){
  // One right-facing stride. Successive drawings describe heel contact, loading,
  // passage, toe off and swing. During support the heel moves at ground speed.
  const feet=[[12,0,-.22],[10,0,-.09],[8,0,0],[6,0,0],[4,0,0],[2,0,0],[0,0,0],[-2,0,0],[-4,0,0],[-6,0,0],[-8,-.6,.1],[-10,-1.2,.25],[-12,-2.3,.46],[-12.7,-3.6,.69],[-12,-5,.85],[-10,-6.6,.87],[-7.4,-7.5,.78],[-4.4,-7.5,.59],[-.6,-6.8,.42],[3.6,-5.7,.2],[7.3,-4.5,.04],[10.1,-3.4,-.12],[12.2,-2.2,-.28],[12.9,-1,-.34]]
- function walk(w,x,y,size,frame,grade=0){
+ function walk(w,x,y,size,frame,grade=0,moving=1,bag=false){
+  const mix=(a,b)=>a+moving*(b-a)
+  const floor=frame|0,part=frame-floor
+  function footAt(j){
+   const start=feet[j],end=feet[(j+1)%24]
+   return start.map((v,i)=>v+(end[i]-v)*part)
+  }
   const old=w==='oma',p=colours(w),a=frame*T/24,stride=old?.69:1
-  at(x,y,size,-grade,()=>{
-   let bob=cos(2*a-1.13)*1.04,hip=-33.55+bob,lean=(old?9:4)+grade*14+1.1*sin(a+.56)
+  at(x,y,size,-Math.atan(grade),()=>{
+   dot(0,.35,15,'#11111f60',1.46)
+   let bob=mix(.13*breath,cos(2*a-1.13)*1.04),hip=-36.25+2.7*moving+bob,lean=(old?9:4)+grade*44+1.1*moving*sin(a+.56)
    const shoe=(side)=>{
-    const j=(frame+side*12)%24,[fx,fy,angle]=feet[j],X=fx*stride,Y=-2+fy*(old?.7:1)
+    const [fx,fy,angle]=footAt((floor+side*12)%24)
+    const X=mix(side?-4:4,fx*stride),Y=-2+fy*(old?.7:1)*moving
     const d=hypot(X,Y-hip),reach=sqrt(max(0,17.52**2-d*d*.25))
     const kx=X*.5+reach*(Y-hip)/d,ky=hip+(Y-hip)*.5-reach*X/d
     const pants=side?[K,blue,K]:old?['#6c5043','#ba8363',K]:['#50464a','#887366','#28212a']
     cloth(0,hip,kx,ky,4.95,3.1,pants,1)
     cloth(kx,ky,X,Y,3.4,2.12,pants,.6)
-    at(X,Y,1,angle,()=>{
+    at(X,Y,1,angle*moving,()=>{
      pen('M-2 -3L2 -3Q3 -.4 6 0Q8 1 6 2H-2Z','#38252a')
      line(-2,1.4,6,1.4,.54,'#b68459')
     })
    }
    shoe(1);shoe(0)
    if(old){
-    const hem=3.3*sin(a-.7)
+    const hem=3.3*moving*sin(a-.7)
     pen('M-7 -37L8 -36Q12 -21 '+(13+hem)+' -11Q1 -8 -14 -12L-8 -24Z',p[0])
     for(let j=0;j<5;j++)line(-5+j*2.4,-29,-10+j*4.5+hem,-12,.73,j%2?p[1]:K)
    }
    const Y=hip-27
-   const swing=-sin(a+1.48),grip=old?16+fxCane(frame):lean+9*swing
-   function fxCane(j){return j<12?8-j*1.38:8*cos((j-23)*PI/12)}
+   const swing=-sin(a+1.48)*moving,grip=old?16+moving*fxCane(frame):lean+9*swing
+   function fxCane(j){return j<=12?8.28-j*1.38:-8.28*cos((j-12)*PI/12)}
    if(old){
-    line(grip,hip-4,grip-2,-1-max(0,-sin(a))*5,2.25,K)
-    line(grip,hip-4,grip-2,-1-max(0,-sin(a))*5,1,'#cf8a52')
+    line(grip,hip-4,grip-2,-1-moving*max(0,-sin(a))*5,2.25,K)
+    line(grip,hip-4,grip-2,-1-moving*max(0,-sin(a))*5,1,'#cf8a52')
+   }
+   if(bag){
+    const gripX=-12,gripY=hip-1
+    line(gripX,gripY,-28,-17,2,K);line(gripX,gripY,-28,-17,.74,grey)
+    pen('M-43 -21H-26L-22 -3H-41Z',red)
+    line(-40,-18,-37,-6,1,rust)
+    for(const wheel of [-38,-25])dot(wheel,-2.4,2.35,K)
    }
    if(!old)cloth(lean*.5,-44,-5*swing,-29,3,1.83,[p[2],K,K])
    at(0,Y,.57,0,()=>{
@@ -752,26 +804,31 @@ function cast(g,n,time,ink,paper){
      line(-17,18,-19,44,1.6,K)
     }
     const E=old?[6,34]:[lean-8+9*swing,34-2*abs(swing)]
-    arm(w,[lean/.57-8,20],E,[grip/.57,old?41:51-5*swing*swing],old?0:1.21,0,true)
+    if(bag)arm(w,[lean/.57-8,20],[-15,31],[-20,43],2.3,0,true)
+    else arm(w,[lean/.57-8,20],E,[grip/.57,old?41:51-5*swing*swing],old?0:1.21,0,true)
    })
   })
  }
+ // Distance, rather than elapsed time, drives every footfall. The last
+ // stride eases into a planted pose. The camera never reverses underneath it.
+ function traverse(w,start,end,y,size,duration,grade=0,bag=false){
+  const u=min(1,t/duration),u0=.82
+  const progress=(u<=u0?u:u0+(u-u0)*(1-(u-u0)/(2*(1-u0))))/.91
+  const x=start+(end-start)*progress,step=2*size*(w==='oma'?.69:1)
+  const phase=(x-start)*hypot(1,grade)/step
+  const speed=1-key([.84,0,1,1],u)
+  walk(w,x,y-grade*x,size,phase%24,grade,speed,bag)
+ }
  function road(j,climb=false){
-  bg(j,33,31-62*(.5-.5*cos(t*.31)))
-  const slope=climb?.195:.045
-  mass('M0 142 L300 '+(142-300*slope)+' V150H0Z','#252832')
-  for(let i=0;i<35;i++){
-   const x=((i*73-42*t)%320+320)%320-10
-   line(x,144-slope*x+i%8,x+5,144-slope*x+i%8-.3,.73,'#998067')
+  bg(j)
+  const slope=climb?.182:.052
+  mass('M0 139 L300 '+(139-300*slope)+' V150H0Z','#28282c')
+  for(let i=0;i<90;i++){
+   const x=(i*41)%307-6
+   dot(x,140-slope*x+i%18,1+i%5,i%2?'#584839':'#413935',.84,-slope)
   }
-  const x=67+22*(1-Math.exp(-t/5)),y=171+23*(1-Math.exp(-t/4))
-  for(let i=0;i<80;i++){
-   const z=(i*41+320-(t*42%320))%320-10
-   dot(z,143-slope*z+i%15,1+i%4,i%2?'#403733':'#51463c',.68,-slope)
-  }
-  for(let z of [x,y])dot(z,144-slope*z,31,'#10131ed4',2,-slope)
-  walk('oma',x,144-slope*x,climb?1.26:1.4,Math.floor(F*(climb?1:.91))%24,slope)
-  walk('man',y,144-slope*y,climb?1.33:1.63,Math.floor(F*(climb?.68:.56)+8)%24,slope)
+  traverse('oma',31,168,144,climb?1.18:1.39,climb?6.4:5.6,slope)
+  traverse('man',91,247,144,climb?1.14:1.56,climb?6.4:5.6,slope)
  }
  // Gallop contact chart for the four hooves, with a brief suspension.
  function mount(X,Y,size,who,j){
@@ -860,7 +917,7 @@ function cast(g,n,time,ink,paper){
   portrait('oma',270,81,2.21,-1,.12*listen,0,blink(28),2)
  }
  if(n>=400){
-  comicInk(g,n-400,{t,F,f,key,beat,breath,blink,voice,listen,pen,mass,stroke,line,dot,at,bg,hand,arm,body,face,walk,portrait,cloth,colours,K,H,L,S,B,white,grey,blue,red,rust})
+  comicInk(g,n-400,{t,F,f,key,beat,breath,blink,voice,listen,pen,mass,stroke,line,dot,at,bg,hand,arm,body,face,walk,traverse,portrait,cloth,colours,K,H,L,S,B,white,grey,blue,red,rust})
   return
  }
  switch(n){
@@ -887,7 +944,10 @@ function cast(g,n,time,ink,paper){
   const x=nurse?185:torch?53:desk?78:dress?128:82,y=(desk?46:n===298?67:59)+breath
   const size=desk?1.98:2.7
   portrait(w,x,y,size,1,(n===298?-.46*call:dress||desk?.28:.08)-.14*listen,n===298?call*(.62+.31*sin(7*t)):nurse?.28:0,blink(),reach*2,l=>{
-   if(nurse)arm(w,[l-8,18],[12+6*reach,32-13*reach],[23+6*reach,27-20*reach],-.12,.06)
+   if(nurse){
+    const X=23+(27.4-23)*reach,Y=27+((74-y)/size+2.25-27)*reach
+    arm(w,[l-8,18],[12+5*reach,32-12*reach],[X,Y],-.2,.02)
+   }
    if(dress){
     arm(w,[l+10,17],[21,30],[15-6*reach,26-8*reach],-2.4,0,true)
     arm(w,[l-9,16],[-15,31],[-5+6*reach,24-7*reach],-.21,0,true)
@@ -915,11 +975,11 @@ function cast(g,n,time,ink,paper){
  case 267:case 269:case 279:case 281:gardener();break
  case 274:case 304:road(n===274?0:1,n===304);break
  case 259:
-  bg(3);for(let i=3;i>=0;i--)walk('cap',((t*36+68*i)%358)-26,148-i*10,1.36-i*.21,Math.floor(F*.75/(1.36-i*.21)+i*9)%24);break
+  bg(3);for(let i=3;i>=0;i--)traverse('cap',-16+64*i,172+62*i,146-i*8,1.36-i*.21,6.8);break
  case 296:case 290:
   if(n===296)g.drawImage(sheets.route2,518,774,500,242,0,0,300,150)
   else{
-   bg(2,49,43-86*Math.tanh(t/9))
+   bg(2,54,53-106*min(1,t/10))
    mass('M0 121Q72 112 146 123L300 114V150H0Z','#654328')
    for(let i=0;i<100;i++){
     let X=(i*47+340-((t*124)%340))%340-20
@@ -927,7 +987,7 @@ function cast(g,n,time,ink,paper){
    }
   }
   for(let i=1;i>=0;i--){
-   const x=n===296?((t*112+i*203+116)%488)-93:74+i*148+5*sin(t+i)
+   const x=n===296?((t*112+i*203+116)%488)-93:((t*50+i*227+82)%454)-77
    dot(x,n===296?144-.1*x:145-i*18,39,'#1215279e',3)
    mount(x,n===296?144-.1*x:145-i*18,n===296?.89:1.52-i*.21,i?'oma':'man',(Math.floor(F*(i?.81:.86))+i*6)%16)
   }break
@@ -1145,10 +1205,12 @@ function drawJourney(g,n,t){
   if(n===262){
    g.save();g.beginPath();g.rect(168,0,132,112);g.clip();leaves(29,.12);g.restore()
   }else{
-   const u=smooth((q-2.6)/2.4)*smooth((10-q)/2.4),w=25*(1-u)
-   shape(ink,238,36,238+w,36-18*(1-u),238+w,146,238,146)
-   for(let i=1;i<12;i++)bar(238+i*w/12,37-i*w/18,238+i*w/12,144,.65,'#554033')
-   if(w>3)bar(240+w*.7,86,240+w*.5,87,2,paper)
+   const u=smooth((q-2.6)/2.4)*smooth((10-q)/2.4)
+   // The corridor painting already includes an open door and its lever.
+   g.save();g.globalAlpha*=.38*u
+   shape('#ffda8e',244,145,264,145,281,150,216,150)
+   glow(260,101,38,'#ffbc55',.45)
+   g.restore()
   }
   break
  case 258:case 282:case 273:case 305:
